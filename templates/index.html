@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 퀴즈</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+</head>
+<body>
+
+<!-- 비밀번호 -->
+<div id="password-screen" class="screen active">
+  <div class="card center">
+    <h1>🔐 PDF 퀴즈</h1>
+    <p class="sub">비밀번호를 입력하세요</p>
+    <input type="password" id="password-input" placeholder="비밀번호"
+      onkeydown="if(event.key==='Enter')verifyPassword()">
+    <button onclick="verifyPassword()">입장</button>
+    <p id="pw-error" class="error"></p>
+  </div>
+</div>
+
+<!-- 카테고리 -->
+<div id="category-screen" class="screen">
+  <div class="top-bar">
+    <h2>📚 카테고리</h2>
+    <div class="top-btns">
+      <button onclick="showHistory()" class="small secondary">📋 히스토리</button>
+      <button onclick="showSaved()" class="small secondary">⭐ 보관함</button>
+    </div>
+  </div>
+  <div class="new-category-row">
+    <input type="text" id="new-category-input" placeholder="새 카테고리 이름"
+      onkeydown="if(event.key==='Enter')createCategory()">
+    <button onclick="createCategory()">+ 추가</button>
+  </div>
+  <div id="category-list"></div>
+</div>
+
+<!-- 자료 관리 -->
+<div id="pdf-screen" class="screen">
+  <div class="top-bar">
+    <div style="display:flex;align-items:center;gap:8px">
+      <button onclick="showScreen('category-screen')" class="small secondary">← 카테고리</button>
+      <span id="current-category-title" class="category-title"></span>
+    </div>
+    <button onclick="startQuiz()" id="start-quiz-btn" class="small" disabled>▶ 퀴즈 시작</button>
+  </div>
+
+  <!-- 세부 카테고리 -->
+  <div class="sub-cat-row">
+    <div id="sub-category-tabs" class="sub-tabs"></div>
+    <button onclick="showAddSubCategory()" class="small secondary">+ 세부</button>
+    <button onclick="showMergeModal()" class="small secondary" id="merge-btn" style="display:none">🔗 합치기</button>
+  </div>
+
+  <!-- 세부 카테고리 추가 입력 -->
+  <div id="sub-category-input-row" class="new-category-row" style="display:none">
+    <input type="text" id="new-sub-input" placeholder="세부 카테고리 이름"
+      onkeydown="if(event.key==='Enter')createSubCategory()">
+    <button onclick="createSubCategory()">추가</button>
+    <button onclick="document.getElementById('sub-category-input-row').style.display='none'" class="secondary">취소</button>
+  </div>
+
+  <!-- 탭 -->
+  <div class="tab-row">
+    <button class="tab-btn active" onclick="switchTab('pdf', this)">📄 PDF</button>
+    <button class="tab-btn" onclick="switchTab('link', this)">🔗 링크</button>
+    <button class="tab-btn" onclick="switchTab('text', this)">✏️ 텍스트</button>
+  </div>
+
+  <!-- PDF 탭 -->
+  <div id="tab-pdf" class="tab-content">
+    <div class="upload-area" onclick="document.getElementById('pdf-input').click()"
+      ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+      <p>📁 클릭 또는 드래그로 PDF 업로드 (다중 선택 가능)</p>
+      <input type="file" id="pdf-input" accept=".pdf" multiple
+        style="display:none" onchange="uploadPDFs(this.files)">
+    </div>
+    <p id="upload-status" class="sub"></p>
+    <div id="pdf-list"></div>
+  </div>
+
+  <!-- 링크 탭 -->
+  <div id="tab-link" class="tab-content" style="display:none">
+    <div class="input-row">
+      <input type="url" id="link-input" placeholder="https://..."
+        onkeydown="if(event.key==='Enter')addLink()">
+      <button onclick="addLink()" id="add-link-btn">+ 추가</button>
+    </div>
+    <p id="link-status" class="sub"></p>
+    <div id="link-list"></div>
+  </div>
+
+  <!-- 텍스트 탭 -->
+  <div id="tab-text" class="tab-content" style="display:none">
+    <input type="text" id="text-title-input" placeholder="제목 (선택)" class="text-title-field">
+    <textarea id="text-content-input" placeholder="내용을 입력하세요..."></textarea>
+    <button onclick="addText()" class="full-btn">+ 텍스트 추가</button>
+    <div id="text-list"></div>
+  </div>
+</div>
+
+<!-- 합치기 모달 -->
+<div id="merge-modal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h3>🔗 세부 카테고리 합치기</h3>
+    <p class="sub">합칠 세부 카테고리를 선택하고 대상 이름을 입력하세요</p>
+    <div id="merge-checkbox-list"></div>
+    <input type="text" id="merge-target-name" placeholder="합칠 새 이름" class="text-title-field" style="margin-top:12px">
+    <div class="btn-row" style="margin-top:12px">
+      <button onclick="doMerge()">합치기</button>
+      <button onclick="document.getElementById('merge-modal').style.display='none'" class="secondary">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div id="edit-modal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h3 id="edit-modal-title">✏️ 수정</h3>
+    <input type="text" id="edit-title-input" placeholder="제목" class="text-title-field" style="margin-bottom:8px">
+    <textarea id="edit-content-input" placeholder="내용" style="min-height:120px"></textarea>
+    <div class="btn-row" style="margin-top:12px">
+      <button onclick="saveEdit()">저장</button>
+      <button onclick="document.getElementById('edit-modal').style.display='none'" class="secondary">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- 퀴즈 -->
+<div id="quiz-screen" class="screen">
+  <div class="top-bar">
+    <span id="question-count" class="count-badge">문제 1</span>
+    <div class="top-btns">
+      <button onclick="showSaved()" class="small secondary">⭐ 보관함</button>
+      <button onclick="showScreen('pdf-screen')" class="small secondary">← 돌아가기</button>
+    </div>
+  </div>
+
+  <div id="loading" class="loading" style="display:none">
+    <div class="spinner"></div>
+    <p>문제 생성 중...</p>
+  </div>
+
+  <div id="question-card" class="card" style="display:none">
+    <span id="question-type-badge" class="badge"></span>
+    <h2 id="question-text"></h2>
+    <div id="choices-area" style="display:none"></div>
+    <textarea id="short-answer" placeholder="답을 입력하세요..." style="display:none"></textarea>
+    <div id="coding-area" style="display:none"><div id="code-editor"></div></div>
+
+    <div class="btn-row">
+      <button onclick="submitAnswer()" id="submit-btn">✅ 제출</button>
+      <button onclick="showHint()" class="secondary">💡 힌트</button>
+      <button onclick="saveQuestion()" class="secondary" id="save-btn">⭐ 보관</button>
+    </div>
+
+    <div id="hint-box" class="hint-box" style="display:none"></div>
+
+    <div id="result-box" style="display:none">
+      <div id="result-badge" class="result-badge"></div>
+      <div id="answer-box" style="display:none">
+        <h3>✅ 정답</h3>
+        <p id="correct-answer-text"></p>
+        <h3>📖 해설</h3>
+        <p id="explanation-text"></p>
+      </div>
+      <button onclick="nextQuestion()" class="next-btn">다음 문제 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- 보관함 -->
+<div id="saved-screen" class="screen">
+  <div class="top-bar">
+    <h2>⭐ 보관함</h2>
+    <button onclick="goBack()" class="small secondary">← 돌아가기</button>
+  </div>
+  <div id="saved-list"></div>
+</div>
+
+<!-- 히스토리 -->
+<div id="history-screen" class="screen">
+  <div class="top-bar">
+    <h2>📋 문제 히스토리</h2>
+    <div class="top-btns">
+      <button onclick="clearHistory()" class="small secondary">🗑 전체 삭제</button>
+      <button onclick="goBack()" class="small secondary">← 돌아가기</button>
+    </div>
+  </div>
+  <div id="history-list"></div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+
+.DS_Store
+xcuserdata/
+DerivedData/
+.env
+node_modules/
+
+uploads/
+__pycache__/
+*.log
+saved_questions/
+
+main_backup.py
