@@ -18,3 +18,10 @@ export GEMINI_API_KEY="발급받은_API_키"
 export APP_PASSWORD="사용할_비밀번호"
 python3 main.py
 ```
+
+
+## 예시 이미지
+<img width="432" height="294" alt="image" src="https://github.com/user-attachments/assets/47197e99-e99f-4283-99dd-3ceb64aee877" />
+
+
+<img width="731" height="503" alt="image" src="https://github.com/user-attachments/assets/d599bae8-ac89-4f50-924e-01dae18f2c73" />
